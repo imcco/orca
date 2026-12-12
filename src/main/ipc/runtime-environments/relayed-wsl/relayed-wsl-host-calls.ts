@@ -28,6 +28,7 @@ import {
   runtimeEnvironmentChangedFailure,
   runtimeEnvironmentRevisionFailure
 } from '../requests/runtime-environment-revision-guard'
+import { isRuntimeHostContactRevoked } from '../../../../shared/remote-runtime/host-status/runtime-host-status'
 import { isRuntimeEnvironmentManuallyDisconnected } from '../connectivity/runtime-environment-manual-disconnect'
 
 const DEFAULT_TIMEOUT_MS = 15_000
@@ -59,11 +60,14 @@ export function relayedWslHostRefusal(
   }
 }
 
-/** Paired and not disconnected by its user, just not answering now: what it last listed stands. */
+/** Paired and not disconnected by its user, just not answering now: what it last listed stands.
+ *  One that refused this client or was retired (blocked, revoked) is not offline: its hosts go. */
 export function relayedWslMachineOffline(pairedEnvironmentId: string): boolean {
+  const snapshot = getRuntimeEnvironmentStatusSnapshot(pairedEnvironmentId)
   return (
     !isRuntimeEnvironmentManuallyDisconnected(pairedEnvironmentId) &&
-    getRuntimeEnvironmentStatusSnapshot(pairedEnvironmentId)?.verification !== 'verified'
+    snapshot?.verification !== 'verified' &&
+    !isRuntimeHostContactRevoked({ snapshot })
   )
 }
 
